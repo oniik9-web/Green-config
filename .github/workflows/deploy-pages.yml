@@ -1,40 +1,34 @@
-name: Publish KRANIN servers.json
+name: Validate BLACK WOW server list
 
 on:
   push:
     branches: [main]
-  workflow_dispatch:
+  pull_request:
+    branches: [main]
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
-
-concurrency:
-  group: pages
-  cancel-in-progress: true
 
 jobs:
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  validate:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Configure GitHub Pages
-        uses: actions/configure-pages@v5
-        with:
-          enablement: true
-      - name: Prepare site
+      - name: Validate JSON syntax
+        run: python -m json.tool servers.json > /dev/null
+      - name: Validate server entries
         run: |
-          mkdir -p _site
-          cp servers.json _site/servers.json
-      - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: _site
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
+          python - <<'PY'
+          import json
+          with open("servers.json", encoding="utf-8") as f:
+              servers = json.load(f)
+          expected = {
+              ("Test", "5.182.4.101", "8881"),
+              ("Black Wow", "5.182.4.101", "2369"),
+          }
+          actual = {(s["name"], s["ip"], s["port"]) for s in servers}
+          if actual != expected:
+              raise SystemExit(f"Unexpected server list: {actual}")
+          print("BLACK WOW server list OK")
+          PY
